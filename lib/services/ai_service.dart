@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MindxAiService {
@@ -71,7 +72,7 @@ class MindxAiService {
       final uri = Uri.parse(
         '$host/translate_a/single?client=gtx&sl=fa&tl=en&dt=t&q=${Uri.encodeComponent(prompt)}',
       );
-      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
         if (decoded is List && decoded.isNotEmpty && decoded[0] is List) {
@@ -131,11 +132,11 @@ class MindxAiService {
     for (int i = 0; i < batchCount; i++) {
       final seed = rng.nextInt(9999999);
       String urlStr =
-          '$host/prompt/$encoded?width=$width&height=$height&seed=$seed&nologo=true&enhance=true';
+          '$host/prompt/$encoded?width=$width&height=$height&seed=$seed&nologo=true';
       if (refUrl != null && refUrl.isNotEmpty) {
         urlStr += '&model=kontext&image=${Uri.encodeComponent(refUrl)}';
       }
-      final response = await http.get(Uri.parse(urlStr)).timeout(const Duration(seconds: 75));
+      final response = await http.get(Uri.parse(urlStr)).timeout(const Duration(seconds: 80));
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         results.add(response.bodyBytes);
       }
@@ -143,22 +144,32 @@ class MindxAiService {
     return results;
   }
 
-  static Directory getGalleryDir() {
-    return Directory('/storage/emulated/0/Download/MINDX_AI');
-  }
-
-  static Future<File> saveToGallery(Uint8List bytes, int index) async {
-    final dir = getGalleryDir();
+  static Future<Directory> getGalleryDir() async {
+    final baseDir = await getApplicationDocumentsDirectory();
+    final dir = Directory('${baseDir.path}/MINDX_Gallery');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
+    return dir;
+  }
+
+  static Future<File> saveToGallery(Uint8List bytes, int index) async {
+    final dir = await getGalleryDir();
     final file = File('${dir.path}/MINDX_${DateTime.now().millisecondsSinceEpoch}_$index.jpg');
     await file.writeAsBytes(bytes);
+    try {
+      final publicDir = Directory('/storage/emulated/0/Download/MINDX_AI');
+      if (!await publicDir.exists()) {
+        await publicDir.create(recursive: true);
+      }
+      await File('${publicDir.path}/MINDX_${DateTime.now().millisecondsSinceEpoch}_$index.jpg')
+          .writeAsBytes(bytes);
+    } catch (_) {}
     return file;
   }
 
   static Future<List<File>> loadSavedGallery() async {
-    final dir = getGalleryDir();
+    final dir = await getGalleryDir();
     if (!await dir.exists()) return [];
     final files = dir
         .listSync()

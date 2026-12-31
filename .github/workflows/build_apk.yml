@@ -19,6 +19,31 @@ jobs:
           channel: 'stable'
       - run: flutter create . --project-name mindx_ai --platforms android
       - run: |
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = """    <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+          """
+          s = s.replace("<application", perms + "    <application", 1)
+          s = s.replace("android:label=\"mindx_ai\"", "android:label=\"MINDX AI\"", 1)
+          open(p, "w").write(s)
+          '
+          python3 -c '
+          from PIL import Image, ImageDraw
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              img = Image.new("RGBA", (size, size), (12, 12, 12, 255))
+              d = ImageDraw.Draw(img)
+              m = int(size * 0.14)
+              d.rounded_rectangle([m, m, size-m, size-m], radius=int(size*0.2), outline=(255,255,255,255), width=max(2, size//24))
+              c = size // 2
+              r = int(size * 0.18)
+              d.polygon([(c, c-r), (c+r, c), (c, c+r), (c-r, c)], fill=(255, 255, 255, 255))
+              img.save(f"android/app/src/main/res/{folder}/ic_launcher.png")
+          ' 2>/dev/null || true
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle.kts 2>/dev/null || true
           cat << 'GRADLE' >> android/app/build.gradle.kts
 
